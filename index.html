@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>원목 체스 마스터 — 대국 · 퀴즈 · 레슨 · 분석</title>
+  <style>
+    :root {
+      --bg: #1c1613;
+      --panel: #28201b;
+      --panel-2: #332922;
+      --border: #4a3a2f;
+      --text: #f3e9dc;
+      --muted: #b7a493;
+      --accent: #d4a259;
+      --light-sq: #ecd9b9;
+      --dark-sq: #9a6b43;
+      --select: rgba(255, 214, 70, 0.55);
+      --last: rgba(135, 195, 95, 0.48);
+      --hint: rgba(74, 222, 128, 0.55);
+      --check: rgba(239, 68, 68, 0.65);
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+      background: radial-gradient(circle at top, #2c221c, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:hover { background: #41342b; border-color: var(--accent); }
+    .btn.active, .btn.primary {
+      background: var(--accent);
+      color: #1c140e;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn.danger { background: #4f2020; border-color: #8c3434; }
+    .btn.small { padding: 5px 9px; font-size: 0.82rem; }
+
+    .layout {
+      width: 100%;
+      max-width: 1080px;
+      display: grid;
+      grid-template-columns: minmax(300px, 560px) 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .board-frame {
+      background: linear-gradient(145deg, #60422b, #3a2617);
+      padding: 18px;
+      border-radius: 14px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12);
+      border: 2px solid #2b1a0f;
+      position: relative;
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #2b1a0f;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.45);
+      user-select: none;
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+    }
+
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: clamp(28px, 6.2vw, 52px);
+      line-height: 1;
+    }
+    .sq.light {
+      background:
+        repeating-linear-gradient(15deg, rgba(160,115,65,0.05) 0 4px, transparent 4px 10px),
+        var(--light-sq);
+    }
+    .sq.dark {
+      background:
+        repeating-linear-gradient(15deg, rgba(0,0,0,0.07) 0 4px, transparent 4px 10px),
+        var(--dark-sq);
+    }
+    .sq.selected { box-shadow: inset 0 0 0 999px var(--select); }
+    .sq.last-move { box-shadow: inset 0 0 0 999px var(--last); }
+    .sq.hint-sq { box-shadow: inset 0 0 0 999px var(--hint); }
+    .sq.in-check { box-shadow: inset 0 0 0 999px var(--check); }
+
+    .sq .piece {
+      z-index: 2;
+      transition: transform 0.12s ease;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4));
+    }
+    .sq.selected .piece { transform: translateY(-4px) scale(1.06); }
+    .piece.white { color: #fffdf7; text-shadow: 0 1px 0 #3a2a1d, 0 0 2px #000; }
+    .piece.black { color: #1c1917; text-shadow: 0 1px 0 rgba(255,255,255,0.28); }
+
+    .sq.target::after {
+      content: "";
+      position: absolute;
+      width: 26%;
+      height: 26%;
+      border-radius: 50%;
+      background: rgba(25, 25, 25, 0.35);
+      z-index: 1;
+    }
+    .sq.capture::after {
+      content: "";
+      position: absolute;
+      width: 82%;
+      height: 82%;
+      border-radius: 50%;
+      border: 4px solid rgba(220, 50, 50, 0.72);
+      z-index: 1;
+    }
+
+    .coord-rank, .coord-file {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.72;
+      pointer-events: none;
+    }
+    .coord-rank { top: 2px; left: 4px; }
+    .coord-file { bottom: 2px; right: 4px; }
+    .sq.light .coord-rank, .sq.light .coord-file { color: #6e4829; }
+    .sq.dark .coord-rank, .sq.dark .coord-file { color: #edd7b6; }
+
+    svg.overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .side-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+
+    .status-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.94rem;
+      line-height: 1.45;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    select, input[type="text"], textarea {
+      background: #1b1512;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    textarea { width: 100%; resize: vertical; min-height: 54px; }
+
+    .moves-list {
